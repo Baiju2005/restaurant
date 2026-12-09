@@ -1,8 +1,8 @@
-const rawUrl = import.meta.env.VITE_API_URL;
+const rawUrl = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
 
 export const API_BASE_URL = rawUrl.endsWith("/api")
-  ? rawUrl.replace(/\/+$/, "")
-  : `${rawUrl.replace(/\/+$/, "")}/api`;
+  ? rawUrl
+  : `${rawUrl}/api`;
 
 export async function request(endpoint, options = {}) {
   const url = endpoint.startsWith("http://") || endpoint.startsWith("https://")

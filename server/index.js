@@ -5,6 +5,7 @@ import app from "./src/app.js";
 import sequelize from "./src/config/db.js";
 
 const PORT = process.env.PORT || 2026;
+const HOST = process.env.HOST || "127.0.0.1";
 
 const startServer = async () => {
   try {
@@ -16,8 +17,8 @@ const startServer = async () => {
     console.error("Database Connection Failed:", error.message);
   }
 
-  const server = app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`Server running on http://${HOST}:${PORT}`);
   });
 
   const shutdown = (signal) => {

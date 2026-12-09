@@ -1,0 +1,83 @@
+name: Deploy restaurant app
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+
+      - name: Build client
+        run: |
+          npm ci --prefix client
+          VITE_API_URL=/api npm run build --prefix client
+
+      - name: Verify server dependencies
+        run: npm ci --omit=dev --prefix server
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy on EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          ssh -o BatchMode=yes "$EC2_USER@$EC2_HOST" 'bash -se' <<'PREPARE'
+          set -eu
+          sudo mkdir -p /var/www/restaurant
+          sudo chown "$(id -un):$(id -gn)" /var/www/restaurant
+          PREPARE
+          rsync -az \
+            --exclude='.git/' \
+            --exclude='node_modules/' \
+            --exclude='.env' \
+            --exclude='client/dist/' \
+            ./ "$EC2_USER@$EC2_HOST:/var/www/restaurant/"
+          ssh -o BatchMode=yes "$EC2_USER@$EC2_HOST" 'bash -se' <<'REMOTE'
+          set -eu
+          cd /var/www/restaurant
+          npm ci --prefix client
+          VITE_API_URL=/api npm run build --prefix client
+          npm ci --omit=dev --prefix server
+          if ! sudo test -f /etc/systemd/system/restaurant-api.service; then
+            sudo install -m 644 deploy/restaurant-api.service /etc/systemd/system/restaurant-api.service
+            sudo systemctl daemon-reload
+          fi
+          sudo systemctl enable restaurant-api
+          if ! sudo test -f /etc/nginx/sites-available/restaurant; then
+            sudo install -m 644 deploy/nginx-restaurant.conf /etc/nginx/sites-available/restaurant
+          fi
+          sudo ln -sfn /etc/nginx/sites-available/restaurant /etc/nginx/sites-enabled/restaurant
+          sudo nginx -t
+          sudo systemctl enable --now nginx
+          sudo systemctl reload nginx
+          sudo systemctl restart restaurant-api
+          sudo systemctl is-active --quiet restaurant-api
+          REMOTE

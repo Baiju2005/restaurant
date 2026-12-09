@@ -463,7 +463,7 @@ export default function Tables() {
   const displayTables = tablesList.map((t) => {
     const activeOrder = getTableActiveOrder(t.number);
     const origin = typeof window !== "undefined" ? window.location.origin : "http://192.168.29.207:5173";
-    const realMenuUrl = `${origin}/qr-tablerestro/table/${t.number}`;
+    const realMenuUrl = `${origin}/table/${t.number}`;
     const finalQrImage =
       t.qrUrl ||
       `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(realMenuUrl)}`;

@@ -38,14 +38,14 @@ export const getClientBaseUrl = () => {
     for (const name of Object.keys(interfaces)) {
       for (const iface of interfaces[name]) {
         if (iface.family === "IPv4" && !iface.internal) {
-          return `http://${iface.address}:5173/qr-tablerestro`;
+          return `http://${iface.address}:5173`;
         }
       }
     }
   } catch (e) {
     // fallback
   }
-  return "http://192.168.29.207:5173/qr-tablerestro";
+  return "http://192.168.29.207:5173";
 };
 
 export const getAllTables = async (req, res, next) => {
@@ -77,9 +77,9 @@ export const getAllTables = async (req, res, next) => {
     for (const table of tables) {
       const hasLocalhost = table.qrCodeUrl && table.qrCodeUrl.includes("localhost");
       const isMissingQr = !table.qrCode || !table.qrCodeUrl;
-      const isMissingBasename = table.qrCodeUrl && !table.qrCodeUrl.includes("/qr-tablerestro/");
+      const hasLegacyBasePath = table.qrCodeUrl && table.qrCodeUrl.includes("/qr-tablerestro/");
 
-      if (hasLocalhost || isMissingQr || isMissingBasename) {
+      if (hasLocalhost || isMissingQr || hasLegacyBasePath) {
         try {
           const freshQrUrl = `${clientBaseUrl}/menu?restaurantId=${table.restaurantId || 1}&table=${table.tableNumber}`;
           table.qrCodeUrl = freshQrUrl;
